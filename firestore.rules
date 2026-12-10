@@ -1,0 +1,351 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Primitive Helpers
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'farihulrouf99@gmail.com';
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isStaff() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isLinkedResident(data) {
+      return isVerifiedUser() && (
+        (data.linkedUid is string && data.linkedUid != '' && data.linkedUid == request.auth.uid) ||
+        (request.auth.token.email is string && request.auth.token.email != '' && data.linkedEmail == request.auth.token.email)
+      );
+    }
+
+    // =========================================================================
+    // Validation Blueprints
+    // =========================================================================
+
+    function isValidSetting(data) {
+      return data.keys().hasAll([
+          'bumdesName', 'villageName', 'ratePerM3', 'abonemenFee',
+          'dueDayOfMonth', 'paymentBankInfo', 'treasurerName', 'contactPhone',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bumdesName', 'villageName', 'ratePerM3',
+          'tieredPricing', 'tier1MaxM3', 'tier2MaxM3', 'ratePerM3Tier2', 'ratePerM3Tier3',
+          'abonemenFee', 'dueDayOfMonth', 'paymentBankInfo', 'treasurerName', 'contactPhone',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.bumdesName is string && data.bumdesName.size() >= 2 && data.bumdesName.size() <= 100 &&
+        data.villageName is string && data.villageName.size() >= 2 && data.villageName.size() <= 100 &&
+        data.ratePerM3 is int && data.ratePerM3 >= 0 && data.ratePerM3 <= 1000000 &&
+        (!('tieredPricing' in data) || data.tieredPricing is bool) &&
+        (!('tier1MaxM3' in data) || (data.tier1MaxM3 is int && data.tier1MaxM3 >= 0 && data.tier1MaxM3 <= 9999999)) &&
+        (!('tier2MaxM3' in data) || (data.tier2MaxM3 is int && data.tier2MaxM3 >= 0 && data.tier2MaxM3 <= 9999999)) &&
+        (!('ratePerM3Tier2' in data) || (data.ratePerM3Tier2 is int && data.ratePerM3Tier2 >= 0 && data.ratePerM3Tier2 <= 1000000)) &&
+        (!('ratePerM3Tier3' in data) || (data.ratePerM3Tier3 is int && data.ratePerM3Tier3 >= 0 && data.ratePerM3Tier3 <= 1000000)) &&
+        (!('tieredPricing' in data) || !data.tieredPricing || (
+          'tier1MaxM3' in data && 'tier2MaxM3' in data && 'ratePerM3Tier2' in data && 'ratePerM3Tier3' in data &&
+          data.tier1MaxM3 >= 1 && data.tier2MaxM3 >= data.tier1MaxM3
+        )) &&
+        data.abonemenFee is int && data.abonemenFee >= 0 && data.abonemenFee <= 1000000 &&
+        data.dueDayOfMonth is int && data.dueDayOfMonth >= 1 && data.dueDayOfMonth <= 28 &&
+        data.paymentBankInfo is string && data.paymentBankInfo.size() <= 200 &&
+        data.treasurerName is string && data.treasurerName.size() <= 80 &&
+        data.contactPhone is string && data.contactPhone.size() <= 30 &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll([
+          'customerCode', 'fullName', 'dusun', 'rtRw', 'phone', 'meterNumber',
+          'initialMeter', 'lastMeterReading', 'lastPeriod', 'status',
+          'linkedEmail', 'linkedUid', 'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'customerCode', 'fullName', 'dusun', 'rtRw', 'phone', 'meterNumber',
+          'initialMeter', 'lastMeterReading', 'lastPeriod', 'status',
+          'linkedEmail', 'linkedUid', 'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.customerCode is string && data.customerCode.size() >= 2 && data.customerCode.size() <= 24 && data.customerCode.matches('^[A-Z0-9\\-]+$') &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+        data.dusun is string && data.dusun.size() >= 1 && data.dusun.size() <= 60 &&
+        data.rtRw is string && data.rtRw.size() >= 1 && data.rtRw.size() <= 20 &&
+        data.phone is string && data.phone.size() <= 24 &&
+        data.meterNumber is string && data.meterNumber.size() >= 1 && data.meterNumber.size() <= 32 &&
+        data.initialMeter is int && data.initialMeter >= 0 && data.initialMeter <= 9999999 &&
+        data.lastMeterReading is int && data.lastMeterReading >= 0 && data.lastMeterReading <= 9999999 &&
+        data.lastPeriod is string && data.lastPeriod.size() <= 7 && (data.lastPeriod == '' || data.lastPeriod.matches('^[0-9]{4}-[0-9]{2}$')) &&
+        data.status in ['active', 'inactive'] &&
+        data.linkedEmail is string && data.linkedEmail.size() <= 120 &&
+        data.linkedUid is string && data.linkedUid.size() <= 128 &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReadingMath(data) {
+      return (
+        (!('tieredPricing' in data) || data.tieredPricing == false) &&
+        data.usageAmount == data.usageM3 * data.ratePerM3
+      ) || (
+        'tieredPricing' in data &&
+        data.tieredPricing == true &&
+        'tier1MaxM3' in data && 'tier2MaxM3' in data &&
+        'ratePerM3Tier2' in data && 'ratePerM3Tier3' in data &&
+        'tier1UsageM3' in data && 'tier2UsageM3' in data && 'tier3UsageM3' in data &&
+        data.tier1MaxM3 is int && data.tier1MaxM3 >= 1 && data.tier1MaxM3 <= 9999999 &&
+        data.tier2MaxM3 is int && data.tier2MaxM3 >= data.tier1MaxM3 && data.tier2MaxM3 <= 9999999 &&
+        data.ratePerM3Tier2 is int && data.ratePerM3Tier2 >= 0 && data.ratePerM3Tier2 <= 1000000 &&
+        data.ratePerM3Tier3 is int && data.ratePerM3Tier3 >= 0 && data.ratePerM3Tier3 <= 1000000 &&
+        data.tier1UsageM3 is int && data.tier1UsageM3 >= 0 && data.tier1UsageM3 <= data.tier1MaxM3 &&
+        data.tier2UsageM3 is int && data.tier2UsageM3 >= 0 && data.tier2UsageM3 <= (data.tier2MaxM3 - data.tier1MaxM3) &&
+        data.tier3UsageM3 is int && data.tier3UsageM3 >= 0 && data.tier3UsageM3 <= 9999999 &&
+        data.tier1UsageM3 + data.tier2UsageM3 + data.tier3UsageM3 == data.usageM3 &&
+        (data.tier2UsageM3 == 0 || data.tier1UsageM3 == data.tier1MaxM3) &&
+        (data.tier3UsageM3 == 0 || (data.tier1UsageM3 == data.tier1MaxM3 && data.tier2UsageM3 == (data.tier2MaxM3 - data.tier1MaxM3))) &&
+        data.usageAmount == (data.tier1UsageM3 * data.ratePerM3) + (data.tier2UsageM3 * data.ratePerM3Tier2) + (data.tier3UsageM3 * data.ratePerM3Tier3)
+      );
+    }
+
+    function isValidReading(data) {
+      return data.keys().hasAll([
+          'customerId', 'customerCode', 'customerName', 'dusun', 'rtRw',
+          'linkedEmail', 'linkedUid', 'period', 'meterStart', 'meterEnd',
+          'usageM3', 'ratePerM3', 'abonemenFee', 'usageAmount', 'totalAmount',
+          'status', 'paymentMethod', 'paymentNote', 'receiptNumber', 'paidAtLabel',
+          'recordedByUid', 'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'customerId', 'customerCode', 'customerName', 'dusun', 'rtRw',
+          'linkedEmail', 'linkedUid', 'period', 'meterStart', 'meterEnd',
+          'usageM3', 'ratePerM3',
+          'tieredPricing', 'tier1MaxM3', 'tier2MaxM3', 'ratePerM3Tier2', 'ratePerM3Tier3',
+          'tier1UsageM3', 'tier2UsageM3', 'tier3UsageM3',
+          'abonemenFee', 'usageAmount', 'totalAmount',
+          'status', 'paymentMethod', 'paymentNote', 'receiptNumber', 'paidAtLabel',
+          'recordedByUid', 'recordedByName', 'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.customerId) &&
+        data.customerCode is string && data.customerCode.size() >= 2 && data.customerCode.size() <= 24 && data.customerCode.matches('^[A-Z0-9\\-]+$') &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+        data.dusun is string && data.dusun.size() >= 1 && data.dusun.size() <= 60 &&
+        data.rtRw is string && data.rtRw.size() >= 1 && data.rtRw.size() <= 20 &&
+        data.linkedEmail is string && data.linkedEmail.size() <= 120 &&
+        data.linkedUid is string && data.linkedUid.size() <= 128 &&
+        data.period is string && data.period.size() == 7 && data.period.matches('^[0-9]{4}-[0-9]{2}$') &&
+        data.meterStart is int && data.meterStart >= 0 && data.meterStart <= 9999999 &&
+        data.meterEnd is int && data.meterEnd >= data.meterStart && data.meterEnd <= 9999999 &&
+        data.usageM3 is int && data.usageM3 >= 0 && data.usageM3 <= 9999999 &&
+        data.usageM3 == data.meterEnd - data.meterStart &&
+        data.ratePerM3 is int && data.ratePerM3 >= 0 && data.ratePerM3 <= 1000000 &&
+        (!('tieredPricing' in data) || data.tieredPricing is bool) &&
+        data.abonemenFee is int && data.abonemenFee >= 0 && data.abonemenFee <= 1000000 &&
+        data.usageAmount is int && data.usageAmount >= 0 && data.usageAmount <= 1000000000 &&
+        data.totalAmount is int && data.totalAmount >= 0 && data.totalAmount <= 1000000000 &&
+        isValidReadingMath(data) &&
+        data.totalAmount == data.usageAmount + data.abonemenFee &&
+        data.status in ['unpaid', 'pending_verification', 'paid'] &&
+        data.paymentMethod in ['', 'cash', 'transfer', 'qris'] &&
+        data.paymentNote is string && data.paymentNote.size() <= 200 &&
+        data.receiptNumber is string && data.receiptNumber.size() <= 40 &&
+        data.paidAtLabel is string && data.paidAtLabel.size() <= 40 &&
+        isValidId(data.recordedByUid) &&
+        (!('recordedByName' in data) || (data.recordedByName is string && data.recordedByName.size() <= 80)) &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'displayName', 'username', 'role', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('username' in data) || (data.username is string && data.username.size() <= 32 && (data.username == '' || data.username.matches('^[a-z0-9._-]+$')))) &&
+        data.role in ['admin', 'operator'] &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'bumdes' && (isStaff() || isVerifiedUser());
+      allow list: if false;
+      allow create: if isValidId(settingId) &&
+        settingId == 'bumdes' &&
+        isSignedIn() &&
+        isValidSetting(incoming()) &&
+        isSuperAdmin() &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) &&
+        settingId == 'bumdes' &&
+        isSignedIn() &&
+        isValidSetting(incoming()) &&
+        isSuperAdmin() &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'bumdesName', 'villageName', 'ratePerM3',
+          'tieredPricing', 'tier1MaxM3', 'tier2MaxM3', 'ratePerM3Tier2', 'ratePerM3Tier3',
+          'abonemenFee', 'dueDayOfMonth', 'paymentBankInfo', 'treasurerName', 'contactPhone', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && (isStaff() || isLinkedResident(existing()));
+      allow list: if isStaff() || isLinkedResident(existing());
+      allow create: if isValidId(customerId) &&
+        isSignedIn() &&
+        isValidCustomer(incoming()) &&
+        isStaff() &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(customerId) &&
+        isSignedIn() &&
+        isValidCustomer(incoming()) &&
+        isStaff() &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'customerCode', 'fullName', 'dusun', 'rtRw', 'phone', 'meterNumber',
+          'initialMeter', 'lastMeterReading', 'lastPeriod', 'status',
+          'linkedEmail', 'linkedUid', 'updatedAt'
+        ]);
+      allow delete: if isValidId(customerId) && isSuperAdmin();
+    }
+
+    match /readings/{readingId} {
+      allow get: if isValidId(readingId) && (isStaff() || isLinkedResident(existing()));
+      allow list: if isStaff() || isLinkedResident(existing());
+      allow create: if isValidId(readingId) &&
+        isSignedIn() &&
+        isValidReading(incoming()) &&
+        isStaff() &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().recordedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/customers/$(incoming().customerId));
+      allow update: if isValidId(readingId) &&
+        isSignedIn() &&
+        isValidReading(incoming()) &&
+        incoming().customerId == existing().customerId &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin / Petugas BUMDes
+          (
+            isStaff() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'customerCode', 'customerName', 'dusun', 'rtRw', 'linkedEmail', 'linkedUid',
+              'period', 'meterStart', 'meterEnd', 'usageM3', 'ratePerM3',
+              'tieredPricing', 'tier1MaxM3', 'tier2MaxM3', 'ratePerM3Tier2', 'ratePerM3Tier3',
+              'tier1UsageM3', 'tier2UsageM3', 'tier3UsageM3',
+              'abonemenFee', 'usageAmount', 'totalAmount', 'status', 'paymentMethod', 'paymentNote',
+              'receiptNumber', 'paidAtLabel', 'recordedByUid', 'recordedByName', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2: Linked Resident submitting payment confirmation (only from unpaid -> pending_verification)
+          (
+            isLinkedResident(existing()) &&
+            existing().status == 'unpaid' &&
+            incoming().status == 'pending_verification' &&
+            incoming().paymentMethod in ['transfer', 'qris', 'cash'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'paymentMethod', 'paymentNote', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(readingId) && isSuperAdmin();
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isSuperAdmin() || (isSignedIn() && request.auth.uid == adminUid));
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(adminUid) &&
+        isSignedIn() &&
+        isValidAdmin(incoming()) &&
+        isSuperAdmin() &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(adminUid) &&
+        isSignedIn() &&
+        isValidAdmin(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin managing staff records (cannot alter other admin unless bootstrapped owner)
+          (
+            isSuperAdmin() &&
+            (existing().role != 'admin' || adminUid == request.auth.uid || isBootstrappedAdmin()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'username', 'role', 'updatedAt'])
+          ) ||
+          // Tier 2: Any staff user updating their own displayName only (no role/username/email escalation)
+          (
+            adminUid == request.auth.uid &&
+            exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+            incoming().email == existing().email &&
+            incoming().role == existing().role &&
+            (!('username' in existing()) || incoming().username == existing().username) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(adminUid) &&
+        isSuperAdmin() &&
+        adminUid != request.auth.uid &&
+        (existing().role != 'admin' || isBootstrappedAdmin());
+    }
+  }
+}

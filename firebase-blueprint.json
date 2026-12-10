@@ -1,0 +1,426 @@
+{
+  "entities": {
+    "BumdesSettings": {
+      "title": "BumdesSettings",
+      "description": "Pengaturan tarif air bersih, abonemen, dan informasi rekening BUMDes desa.",
+      "type": "object",
+      "properties": {
+        "bumdesName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nama unit usaha BUMDes pengelola air bersih"
+        },
+        "villageName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nama desa"
+        },
+        "ratePerM3": {
+          "type": "number",
+          "description": "Tarif air per meter kubik Blok 1 dalam Rupiah"
+        },
+        "tieredPricing": {
+          "type": "boolean",
+          "description": "Aktifkan perhitungan tarif progresif 3 blok pemakaian"
+        },
+        "tier1MaxM3": {
+          "type": "number",
+          "description": "Batas maksimum pemakaian Blok 1 (dalam m3)"
+        },
+        "tier2MaxM3": {
+          "type": "number",
+          "description": "Batas maksimum kumulatif pemakaian Blok 2 (dalam m3)"
+        },
+        "ratePerM3Tier2": {
+          "type": "number",
+          "description": "Tarif air per meter kubik Blok 2 (melebihi batas Blok 1)"
+        },
+        "ratePerM3Tier3": {
+          "type": "number",
+          "description": "Tarif air per meter kubik Blok 3 (melebihi batas Blok 2)"
+        },
+        "abonemenFee": {
+          "type": "number",
+          "description": "Biaya beban tetap bulanan dalam Rupiah"
+        },
+        "dueDayOfMonth": {
+          "type": "number",
+          "description": "Tanggal jatuh tempo pembayaran setiap bulan (1-28)"
+        },
+        "paymentBankInfo": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Informasi rekening bank atau QRIS BUMDes"
+        },
+        "treasurerName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Nama bendahara atau petugas penarik air"
+        },
+        "contactPhone": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Nomor WhatsApp layanan BUMDes"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "bumdesName",
+        "villageName",
+        "ratePerM3",
+        "abonemenFee",
+        "dueDayOfMonth",
+        "paymentBankInfo",
+        "treasurerName",
+        "contactPhone",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Data pelanggan sambungan air bersih warga desa.",
+      "type": "object",
+      "properties": {
+        "customerCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "dusun": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "rtRw": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "meterNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "initialMeter": {
+          "type": "number"
+        },
+        "lastMeterReading": {
+          "type": "number"
+        },
+        "lastPeriod": {
+          "type": "string",
+          "maxLength": 7
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"]
+        },
+        "linkedEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "linkedUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "customerCode",
+        "fullName",
+        "dusun",
+        "rtRw",
+        "phone",
+        "meterNumber",
+        "initialMeter",
+        "lastMeterReading",
+        "lastPeriod",
+        "status",
+        "linkedEmail",
+        "linkedUid",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WaterReading": {
+      "title": "WaterReading",
+      "description": "Catatan meteran bulanan dan status pembayaran tagihan air warga.",
+      "type": "object",
+      "properties": {
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "dusun": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "rtRw": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "linkedEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "linkedUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "period": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "meterStart": {
+          "type": "number"
+        },
+        "meterEnd": {
+          "type": "number"
+        },
+        "usageM3": {
+          "type": "number"
+        },
+        "ratePerM3": {
+          "type": "number"
+        },
+        "tieredPricing": {
+          "type": "boolean"
+        },
+        "tier1MaxM3": {
+          "type": "number"
+        },
+        "tier2MaxM3": {
+          "type": "number"
+        },
+        "ratePerM3Tier2": {
+          "type": "number"
+        },
+        "ratePerM3Tier3": {
+          "type": "number"
+        },
+        "tier1UsageM3": {
+          "type": "number"
+        },
+        "tier2UsageM3": {
+          "type": "number"
+        },
+        "tier3UsageM3": {
+          "type": "number"
+        },
+        "abonemenFee": {
+          "type": "number"
+        },
+        "usageAmount": {
+          "type": "number"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["unpaid", "pending_verification", "paid"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["", "cash", "transfer", "qris"]
+        },
+        "paymentNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "receiptNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "paidAtLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "recordedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recordedByName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Nama petugas atau admin yang mencatat meteran dan pembayaran"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "customerId",
+        "customerCode",
+        "customerName",
+        "dusun",
+        "rtRw",
+        "linkedEmail",
+        "linkedUid",
+        "period",
+        "meterStart",
+        "meterEnd",
+        "usageM3",
+        "ratePerM3",
+        "abonemenFee",
+        "usageAmount",
+        "totalAmount",
+        "status",
+        "paymentMethod",
+        "paymentNote",
+        "receiptNumber",
+        "paidAtLabel",
+        "recordedByUid",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Daftar pengurus atau petugas BUMDes yang memiliki akses admin.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-z0-9._-]*$",
+          "description": "Username login petugas BUMDes (opsional untuk akun Google)"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "operator"]
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "email",
+        "displayName",
+        "role",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/BumdesSettings"
+      },
+      "description": "Pengaturan tarif dan info pembayaran BUMDes (dokumen utama: bumdes)."
+    },
+    "/customers/{customerId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Data sambungan air pelanggan warga desa."
+    },
+    "/readings/{readingId}": {
+      "schema": {
+        "$ref": "#/entities/WaterReading"
+      },
+      "description": "Rekap pencatatan meteran bulanan dan pembayaran tagihan air warga."
+    },
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Daftar petugas dan pengurus BUMDes yang berwenang mengelola data."
+    }
+  }
+}

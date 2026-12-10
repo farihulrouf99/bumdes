@@ -1,0 +1,6 @@
+{
+  "name": "TirtaDesa BUMDes — Rekap Pembayaran Air",
+  "description": "Aplikasi web pencatatan meteran air, perhitungan tagihan berbasis pemakaian m³, dan rekap pembayaran warga untuk BUMDes desa.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
